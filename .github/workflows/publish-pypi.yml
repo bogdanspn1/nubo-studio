@@ -1,0 +1,62 @@
+name: Publish SDK to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing public Studio release tag, such as v1.0.0
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'bogdanspn1/nubo-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Retrieve exactly the two tested, published SDK assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          ver="${TAG#v}"
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+          whl="nubo_studio-$ver-py3-none-any.whl"
+          src="nubo_studio-$ver.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$whl" -p "$src" -p SHA256SUMS.txt
+          for artifact in "$whl" "$src"
+          do
+            awk -v name="$artifact" '$2 == name' SHA256SUMS.txt | sha256sum --check --strict
+          done
+          mkdir dist
+          mv "$whl" "$src" dist/
+      - name: Check package metadata
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install twine
+          .venv/bin/python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-packages
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: pypi
+      url: https://pypi.org/project/nubo-studio/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-packages
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

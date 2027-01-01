@@ -1,5 +1,10 @@
 name: Offline tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * 1'
 permissions:
   contents: read
 jobs:
@@ -18,8 +23,14 @@ jobs:
           do
             node --input-type=module --check < "$file"
           done
+          node --test sdk/js/test.mjs
       - name: Test timing and audio with synthetic signals
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install numpy
           .venv/bin/python -m unittest discover -s tests -v
+      - name: Exercise both installable Python distributions outside the checkout
+        run: |
+          .venv/bin/python -m pip install 'setuptools>=77' wheel
+          .venv/bin/python sdk/python/build_sdk.py
+          .venv/bin/python sdk/python/check_sdk.py

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBO player · NUBO Studio</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #faf8f2; background: #13151c }
+  body { margin: 0; display: grid; place-items: center; min-height: 100svh }
+  main { width: min(88%, 48rem); padding: 2rem 0 }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap }
+  strong { font-size: .85rem; letter-spacing: .1em; color: #bdbfcf }
+  label { position: relative; background: #ffcb70; border-radius: 2rem; padding: .7rem 1.2rem; color: #171620; font-weight: 650 }
+  label:focus-within { outline: 3px solid white; outline-offset: 4px }
+  input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
+  h1 { font-size: 1.2rem; margin: 2.5rem 0 .3rem; overflow-wrap: anywhere }
+  p { color: #bdbfcf; margin: 0 }
+  #line { min-height: 2.5em; font-size: clamp(1.6rem, 5vw, 3.2rem); font-weight: 650;
+          line-height: 1.25; text-align: center; margin: 3rem 0; overflow-wrap: anywhere }
+  mark { color: #ffcb70; background: transparent; text-decoration: underline; text-underline-offset: .18em }
+  audio { width: 100% }
+</style>
+<main>
+  <header>
+    <strong>NUBO STUDIO</strong>
+    <label>Open NBO<input type="file" accept=".nbo,.nubo"></label>
+  </header>
+  <h1>NBO player</h1>
+  <p role="status">Choose a timed project from your device.</p>
+  <div id="line"></div>
+  <audio controls aria-label="Project audio"></audio>
+</main>
+<script type="module">
+  import {read, at} from "./nubo-studio.mjs";
+
+  const file = document.querySelector("input");
+  const audio = document.querySelector("audio");
+  const title = document.querySelector("h1");
+  const status = document.querySelector("p");
+  const display = document.querySelector("#line");
+  let project, url, previous, frame;
+
+  function paint() {
+    if (!project) return;
+    const pos = at(project, Math.floor(audio.currentTime * 1000));
+    if (previous && previous.line === pos.line && previous.syllable === pos.syllable) return;
+    previous = pos;
+    display.replaceChildren();
+    if (!pos.line) return;
+    const fragment = document.createDocumentFragment();
+    for (let i = pos.line.from; i < pos.line.to; i++) {
+      const node = document.createElement(i === pos.syllable_index ? "mark" : "span");
+      node.textContent = project.syllables[i].text;
+      fragment.append(node);
+    }
+    display.append(fragment);
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frame);
+    paint();
+    if (!audio.paused && !audio.ended) frame = requestAnimationFrame(refresh);
+  }
+  for (const event of ["play", "pause", "seeked", "ended", "loadedmetadata"]) {
+    audio.addEventListener(event, refresh);
+  }
+  audio.onerror = () => { status.textContent = "This browser could not play the embedded audio."; };
+
+  file.onchange = async () => {
+    const source = file.files[0];
+    if (!source) return;
+    file.disabled = true;
+    try {
+      const next = await read(source, {requireComplete: true});
+      audio.pause();
+      if (url) URL.revokeObjectURL(url);
+      project = next;
+      previous = null;
+      url = URL.createObjectURL(project.audio.blob);
+      audio.src = url;
+      title.textContent = [project.artist, project.title].filter(Boolean).join(" — ");
+      status.textContent = "Press Play to follow the timed text.";
+      refresh();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      file.value = "";
+      file.disabled = false;
+    }
+  };
+</script>
+</html>

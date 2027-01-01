@@ -23,6 +23,14 @@ def build():
         if (WEB / name).is_symlink():
             raise SystemExit("Unexpected symbolic link")
         shutil.copyfile(WEB / name, DEST / name)
+    if (ROOT / "sdk/js/demo.html").is_file():
+        example = DEST / "sdk"
+        example.mkdir()
+        for name in ("demo.html", "nubo-studio.mjs"):
+            src = ROOT / "sdk" / "js" / name
+            if src.resolve() != src:
+                raise SystemExit("Unexpected link in SDK example")
+            shutil.copyfile(src, example / name)
     print("Static demo ready in build/demo")
 
 

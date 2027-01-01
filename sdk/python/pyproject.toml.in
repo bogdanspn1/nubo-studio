@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nubo-studio"
+version = "1.0.0"
+description = "Read and write NBO karaoke projects and look up timed text for playback"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "NUBO Studio contributors" }]
+keywords = ["karaoke", "nbo", "lyrics", "timing", "media"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: OS Independent",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+
+[project.urls]
+Repository = "https://github.com/bogdanspn1/nubo-studio"
+Documentation = "https://github.com/bogdanspn1/nubo-studio/blob/main/docs/python-sdk.md"
+Issues = "https://github.com/bogdanspn1/nubo-studio/issues"
+
+[tool.setuptools]
+packages = ["nubo_studio"]
