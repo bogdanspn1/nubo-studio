@@ -2,9 +2,19 @@
 
 Use NBO v1 projects in a player or create an editable project from local media. The SDK runs on Python 3.10 or later and uses only the standard library.
 
-Install version 1.0.0 directly from the GitHub release.
+## Install the SDK
+
+Install the package from [PyPI](https://pypi.org/project/nubo-studio/).
+
+    python -m pip install nubo-studio
+
+Alternatively, install the version 1.0.0 wheel directly from the GitHub release.
 
     python -m pip install https://github.com/bogdanspn1/nubo-studio/releases/download/v1.0.0/nubo_studio-1.0.0-py3-none-any.whl
+
+After either installation, check the version. Use an underscore when importing `nubo_studio` in Python.
+
+    python -c "import nubo_studio; print(nubo_studio.__version__)"
 
 ## Follow playback
 

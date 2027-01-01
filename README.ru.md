@@ -1,6 +1,6 @@
 # NUBO Studio
 
-**[Открыть демо](https://bogdanspn1.github.io/nubo-studio/?lang=ru)** · [Скачать 1.0.0](https://github.com/bogdanspn1/nubo-studio/releases/tag/v1.0.0) · [Видео](https://bogdanspn1.github.io/nubo-studio/watch/) · [English](README.md)
+**[Открыть демо](https://bogdanspn1.github.io/nubo-studio/?lang=ru)** · [Скачать 1.0.0](https://github.com/bogdanspn1/nubo-studio/releases/tag/v1.0.0) · [Библиотека Python на PyPI](https://pypi.org/project/nubo-studio/) · [Видео](https://bogdanspn1.github.io/nubo-studio/watch/) · [English](README.md)
 
 Локальный редактор караоке с полноэкранным плеером. Можно разметить собственную запись по строкам или слогам, назначить партии для дуэта, добавить обложку и видеофон. Переключатель RU/EN сохраняет разметку и текст.
 
@@ -46,5 +46,11 @@ py server.py
 ## Для разработчиков
 
 Попробуйте [плеер на JavaScript](https://bogdanspn1.github.io/nubo-studio/sdk/demo.html) со своим готовым NBO. [Модуль JavaScript](docs/js-sdk.md) читает вложения и определяет активный слог. [Библиотека Python](docs/python-sdk.md) также умеет создавать проекты.
+
+Если у вас Python 3.10 или новее, установите библиотеку из [PyPI](https://pypi.org/project/nubo-studio/) одной командой.
+
+```sh
+python -m pip install nubo-studio
+```
 
 [Описание NBO](docs/nbo.md) · [Планы](ROADMAP.md) · [Сообщить об ошибке](https://github.com/bogdanspn1/nubo-studio/issues/new?template=bug_report.yml) · [Как участвовать в разработке](CONTRIBUTING.md) · [Лицензия MIT](LICENSE)

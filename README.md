@@ -3,7 +3,7 @@
 [![Offline tests](https://github.com/bogdanspn1/nubo-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/bogdanspn1/nubo-studio/actions/workflows/tests.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-efad56)](LICENSE)
 
-**[Try the editor](https://bogdanspn1.github.io/nubo-studio/?lang=en)** · [Install 1.0.0](https://github.com/bogdanspn1/nubo-studio/releases/tag/v1.0.0) · [Watch the demo](https://bogdanspn1.github.io/nubo-studio/watch/) · [На русском](README.ru.md)
+**[Try the editor](https://bogdanspn1.github.io/nubo-studio/?lang=en)** · [Install 1.0.0](https://github.com/bogdanspn1/nubo-studio/releases/tag/v1.0.0) · [Python SDK on PyPI](https://pypi.org/project/nubo-studio/) · [Watch the demo](https://bogdanspn1.github.io/nubo-studio/watch/) · [На русском](README.ru.md)
 
 Turn your own audio and text into a karaoke project. Tap the timing of each line, word or syllable, then sing along in full screen. Switch between English and Russian without losing your work.
 
@@ -60,6 +60,12 @@ Use material you have permission to edit and share. This repository contains the
 ## Build a player
 
 Try the [standalone player](https://bogdanspn1.github.io/nubo-studio/sdk/demo.html) with a finished NBO. The [JavaScript module](docs/js-sdk.md) exposes local media blobs and timestamp lookup. The [Python package](docs/python-sdk.md) also writes projects. Both follow the [NBO v1 specification](docs/nbo.md).
+
+Install the Python SDK from [PyPI](https://pypi.org/project/nubo-studio/) with Python 3.10 or later.
+
+```sh
+python -m pip install nubo-studio
+```
 
 ## Development
 
