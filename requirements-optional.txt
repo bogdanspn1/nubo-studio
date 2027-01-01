@@ -1,0 +1,10 @@
+# No packages are required to start the editor.
+# Read audio metadata and convert additional audio formats for KFN.
+mutagen
+av
+lameenc
+# Optional separation and transcription. Model files are not included.
+numpy
+onnxruntime
+ctranslate2
+faster-whisper

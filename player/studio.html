@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#131315">
+<meta name="description" content="Создайте свою караоке-песню из MP3. Настройте голос, разметьте текст и сохраните проект в формате NUBO.">
+<title>NUBO Studio · Редактор караоке</title>
+<link rel="stylesheet" href="/studio-editor.css">
+</head>
+<body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 34 34"><path d="M3 15v5M8.6 10v14m5.6-20v25m5.6-19v14m5.6-17v20M31 14v7"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V6a1.5 1.5 0 0 1 1.5-1.5h5l2.5 3h7.5A1.5 1.5 0 0 1 21 9v2H6L3 19h16l3-8h-1"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M10 17V5l10-2v12M10 9l10-2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.5"/><ellipse cx="16.5" cy="15.5" rx="3.5" ry="2.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8L7 20z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 5v14M19 5L8 12l11 7z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M4 10h10a6 6 0 0 1 6 6v3"/></symbol>
+  <symbol id="i-time" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M4 10a8 8 0 0016 0M12 18v4M8 22h8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M4 19l6-5 3 2 4-5 4 4"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4z"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M2 12v1m5-5v9m5-14v18m5-14v10m5-7v4"/></symbol>
+</svg>
+<header class="top">
+  <div class="wrap header">
+    <div class="identity">
+      <h1 class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>NUBO <span>Studio</span></h1>
+      <small class="local">Локальная версия</small>
+    </div>
+    <nav class="tools">
+      <button id="clear" class="flat"><svg><use href="#i-plus"/></svg>Новый</button>
+      <button id="open" title="Открыть проект .nbo или .nubo"><svg><use href="#i-folder"/></svg>Открыть</button>
+      <button class="primary" id="save" disabled><svg><use href="#i-save"/></svg>Скачать .nbo</button>
+    </nav>
+  </div>
+</header>
+<input hidden type="file" id="project" accept=".nbo,.nubo">
+<input hidden type="file" id="source" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus">
+<input hidden type="file" id="cover" accept="image/jpeg,image/png,image/webp">
+<input hidden type="file" id="clip" accept="video/mp4,video/webm">
+<main class="wrap">
+  <aside>
+    <section class="card">
+      <h2><span class="num">01</span>Фонограмма</h2>
+      <button class="drop" id="drop" title="Выберите аудиофайл или перетащите его сюда">
+        <span class="note"><svg><use href="#i-music"/></svg></span>
+        <span class="drop-name"><b id="audioName">Добавить MP3</b><small id="audioInfo">MP3, WAV, M4A, OGG или FLAC · до 120 МБ</small></span>
+        <svg><use href="#i-folder"/></svg>
+      </button>
+      <div class="vocal">
+        <label for="reduce"><svg><use href="#i-mic"/></svg><span id="vocalLabel">Подавление вокала</span><output id="level" for="reduce">0%</output></label>
+        <div id="stemOptions" hidden>
+          <p class="help" id="stemState" role="status"></p>
+          <button id="separate" disabled>Отделить вокал</button>
+          <div id="stemProcessing" hidden>
+            <progress id="stemProgress" value="0" max="100" aria-label="Отделение вокала"></progress>
+            <span id="stemPercent">0%</span>
+            <button id="stemCancel">Отменить</button>
+          </div>
+        </div>
+        <input id="reduce" type="range" min="0" max="100" value="0" step="1" aria-describedby="reduceHint">
+        <div class="between" id="stemScale"><small>Оригинал</small><small id="stemEnd">Максимум</small></div>
+        <div class="listen">
+          <button id="listen" title="Проверить звук фонограммы" disabled><svg><use id="listenIcon" href="#i-play"/></svg><span id="listenText">Слушать</span></button>
+          <button id="compare" hidden aria-pressed="false">Сравнить с оригиналом</button>
+          <p id="reduceHint" class="help">Ослабляет голос по центру стереозаписи. Может затронуть инструменты.</p>
+        </div>
+      </div>
+      <div class="fields">
+        <label>Исполнитель<input id="artist" maxlength="150" placeholder="Имя или группа" autocomplete="off"></label>
+        <label>Название<input id="title" maxlength="150" placeholder="Моя песня" autocomplete="off"></label>
+      </div>
+      <div class="media">
+        <div>
+          <button id="addCover" title="JPEG, PNG или WebP до 8 МБ"><svg><use href="#i-image"/></svg><span id="coverName">Обложка</span></button>
+          <button id="removeCover" class="remove" aria-label="Убрать обложку" hidden>×</button>
+        </div>
+        <div>
+          <button id="addClip" title="MP4 или WebM до 180 МБ"><svg><use href="#i-clip"/></svg><span id="clipName">Видеофон</span></button>
+          <button id="removeClip" class="remove" aria-label="Убрать видеофон" hidden>×</button>
+        </div>
+      </div>
+    </section>
+    <section class="card copy">
+      <div class="between">
+        <h2><span class="num">02</span>Текст песни</h2>
+        <small id="lineCount"></small>
+      </div>
+      <div id="lyricsTools" hidden>
+        <label class="duet"><input type="checkbox" id="autoLyrics" checked>Распознавать при загрузке</label>
+        <div class="transcription">
+          <select id="lyricsLanguage" aria-label="Язык записи" title="Язык записи">
+            <option value="auto">Язык · авто</option>
+            <option value="ru">Русский</option>
+            <option value="en">Английский</option>
+          </select>
+          <button id="transcribe" disabled>Распознать текст</button>
+          <button id="lyricsCancel" hidden>Отменить</button>
+        </div>
+        <div id="lyricsMeter" hidden>
+          <progress id="lyricsProgress" value="0" max="100" aria-label="Распознавание текста"></progress>
+          <span id="lyricsPercent">0%</span>
+        </div>
+        <p id="lyricsState" class="help" role="status">ИИ на этом ПК распознает слова и укажет время каждого слога.</p>
+      </div>
+      <textarea id="words" aria-label="Текст песни" maxlength="30000" spellcheck="false" placeholder="Вставьте свой текст. Начинайте каждую фразу с новой строки."></textarea>
+      <p class="help">Для разметки по слогам разделите их знаком <kbd>|</kbd>, например «му|зы|ка». На экране разделители исчезнут.</p>
+      <p class="help">Чтобы продолжить позже, скачайте проект .nbo. В нём сохранятся звук, текст и метки времени.</p>
+    </section>
+  </aside>
+  <div class="board">
+    <section class="card deck" aria-label="Просмотр караоке">
+      <div class="stage" id="stage">
+        <canvas id="lights" width="1100" height="400" aria-hidden="true"></canvas>
+        <img id="coverPreview" alt="" hidden>
+        <video id="clipPreview" muted playsinline loop preload="metadata" hidden></video>
+        <div class="between stagebar">
+          <span class="previewLabel">ПРЕДПРОСМОТР</span>
+          <span class="tag" id="badge">Пример без звука</span>
+          <button id="stagePlay" hidden><svg aria-hidden="true"><use id="stagePlayIcon" href="#i-play"/></svg><span id="stagePlayText">Слушать</span></button>
+          <button id="fullscreen" aria-label="На весь экран" title="На весь экран"><svg aria-hidden="true"><use id="fullscreenIcon" href="#i-expand"/></svg></button>
+        </div>
+        <div id="screen"><div id="sing"></div><div id="next"></div></div>
+        <div id="stageTitle"></div>
+      </div>
+      <div id="rail"><canvas id="wave" width="1000" height="100" aria-hidden="true"></canvas><input type="range" id="seek" step="1" min="0" max="1" value="0" aria-label="Позиция в фонограмме"></div>
+      <div class="controls between">
+        <div class="row transport">
+          <button id="start" class="flat" title="В начало" aria-label="В начало"><svg><use href="#i-back"/></svg></button>
+          <button id="play" title="Слушать или поставить на паузу" aria-label="Слушать"><svg><use id="playIcon" href="#i-play"/></svg></button>
+          <button id="rewind" class="flat" title="На три секунды назад" aria-label="На три секунды назад">−3 с</button>
+        </div>
+        <div class="time"><span id="now">00:00.00</span><span id="duration">/ 00:00</span></div>
+        <button id="mark" class="primary"><svg><use href="#i-time"/></svg><span id="markLabel">Отметить</span><kbd>Пробел</kbd></button>
+      </div>
+    </section>
+    <section id="sync" class="card">
+      <div class="between">
+        <h2><span class="num">03</span>Синхронизация</h2>
+        <div class="row">
+          <select id="mode" aria-label="Способ разметки"><option value="line">По строкам</option><option value="part">По словам и слогам</option></select>
+          <button id="auto" title="Приблизительно расставить метки по громкости записи и длине текста"><svg><use href="#i-sync"/></svg>Авторазметка</button>
+        </div>
+      </div>
+      <div class="between">
+        <span class="muted" id="count"></span>
+        <div class="row">
+          <button id="undo" title="Удалить последнюю метку"><svg><use href="#i-undo"/></svg>Отменить</button>
+          <button id="reset" class="flat">Сбросить метки</button>
+        </div>
+      </div>
+      <div id="meter"><div id="bar"></div></div>
+      <div class="between subtools">
+        <label class="duet"><input type="checkbox" id="duet">Дуэт</label>
+        <small id="duetHint" hidden>Нажмите на номер голоса, чтобы сменить партию</small>
+        <small id="precision">Метки в секундах</small>
+        <button id="lyricsReview" hidden>Проверить слог</button>
+      </div>
+      <div id="list" aria-label="Метки времени"></div>
+      <div id="status" role="status"></div>
+      <button id="review" hidden>Подсветку проверил</button>
+    </section>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/studio-editor.js"></script>
+</body>
+</html>
