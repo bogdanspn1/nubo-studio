@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#141217">
+<title>NUBO Studio · Silent preview</title>
+<style>
+  :root {color-scheme:dark; font:16px/1.5 system-ui,sans-serif; background:#141217;color:#fff}
+  body {margin:0 auto;width:min(94vw,1120px);padding:1.5rem 0}
+  header,footer {display:flex;gap:1em;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  h1 {margin:0;font-size:1.4rem;letter-spacing:-.03em}
+  video {display:block;max-height:76vh;width:100%;aspect-ratio:3/2;background:#100e11;border-radius:1rem;margin:1rem 0}
+  a {color:#ffca80}
+  header a {padding:.55rem 1rem;background:#ffca80;color:#21150b;text-decoration:none;border-radius:10px;font-weight:650}
+  footer {color:#cbbfc7;font-size:.95rem}
+</style>
+<header><h1>NUBO Studio</h1><a href="../?lang=en">Open studio</a></header>
+<main><video controls autoplay muted loop playsinline poster="stage-en.png" aria-label="From the editor to full-screen karaoke and back">
+  <source src="walkthrough.mp4" type="video/mp4">
+  <a href="walkthrough.mp4">MP4</a></video></main>
+<footer><span>Silent preview · <span lang="ru">Пример без звука</span></span>
+<a href="../?lang=ru" lang="ru">Открыть студию на русском</a>
+<a href="https://github.com/bogdanspn1/nubo-studio">GitHub</a></footer>
+</html>

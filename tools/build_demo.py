@@ -31,6 +31,15 @@ def build():
             if src.resolve() != src:
                 raise SystemExit("Unexpected link in SDK example")
             shutil.copyfile(src, example / name)
+    media = ROOT / "docs" / "media"
+    if (media / "watch.html").is_file():
+        watch = DEST / "watch"
+        watch.mkdir()
+        for name in ("watch.html", "walkthrough.mp4", "stage-en.png"):
+            src = media / name
+            if src.resolve() != src:
+                raise SystemExit("Unexpected link in preview assets")
+            shutil.copyfile(src, watch / ("index.html" if name == "watch.html" else name))
     print("Static demo ready in build/demo")
 
 

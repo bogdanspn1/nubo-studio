@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['player/**', 'sdk/js/**', 'tools/build_demo.py', '.github/workflows/pages.yml']
+    paths: ['player/**', 'sdk/js/**', 'docs/media/**', 'tools/build_demo.py', '.github/workflows/pages.yml']
 permissions:
   contents: read
 concurrency:

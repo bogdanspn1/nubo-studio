@@ -29,6 +29,7 @@ models/
 *.m4a
 *.aac
 *.mp4
+!docs/media/walkthrough.mp4
 *.webm
 *.zip
 *.tar*
