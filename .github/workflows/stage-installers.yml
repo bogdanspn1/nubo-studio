@@ -1,0 +1,58 @@
+name: Attach verified desktop builds to an existing draft
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Successful build-desktop workflow run ID
+        type: string
+        required: true
+      tag:
+        description: Draft release tag with SHA256SUMS.txt attached
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: stage-desktop
+  cancel-in-progress: false
+jobs:
+  attach:
+    if: github.repository == 'bogdanspn1/nubo-studio' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Attach only missing files from a trusted main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.build }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          jq -e '.conclusion=="success" and .head_branch=="main" and .event=="workflow_dispatch" and .path==".github/workflows/build-desktop.yml"' run.json
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,assets > draft.json
+          jq -e '.isDraft==true' draft.json
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -p "NUBO-Studio-${TAG#v}-*" -D builds
+          for part in Windows-x64.exe macOS-arm64.pkg macOS-x86_64.pkg
+          do
+            name="NUBO-Studio-${TAG#v}-$part"
+            file="builds/${name%.*}/$name"
+            [[ -f "$file" && ! -L "$file" ]]
+            hash="$(awk -v name="$name" '$2==name { print $1 }' SHA256SUMS.txt)"
+            [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
+            echo "$hash  $file" | sha256sum --check --strict
+            if jq -e --arg n "$name" '.assets[] | select(.name==$n)' draft.json >/dev/null
+            then
+              jq -e --arg n "$name" --arg d "sha256:$hash" '.assets[] | select(.name==$n and .digest==$d)' draft.json >/dev/null
+            else
+              test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+              gh release upload "$TAG" "$file" -R "$GITHUB_REPOSITORY"
+            fi
+          done
