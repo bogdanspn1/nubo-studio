@@ -1,4 +1,5 @@
-import {vocalControl} from "/vocal-filter.js";
+import {vocalControl} from "./vocal-filter.js";
+import {t as tr, initLanguages} from "./studio-i18n.js";
 
 const $=id=>document.getElementById(id), text=(id,str)=>$(id).textContent=str;
 const audioTypes={mp3:"audio/mpeg",wav:"audio/wav",ogg:"audio/ogg",flac:"audio/flac",m4a:"audio/mp4",aac:"audio/aac",opus:"audio/ogg"};
@@ -8,14 +9,14 @@ const assets={
   clip:{label:"Видеофон",limit:180*MiB,types:{"mp4":"video/mp4","webm":"video/webm"}},
 };
 const enc=new TextEncoder(),dec=new TextDecoder("utf-8",{fatal:true});
-const sampleText="Проверка микрофона\nГолос на сцене\nСлова меняют цвет\nВаша очередь петь";
+const sampleText=()=>tr("Проверка микрофона\nГолос на сцене\nСлова меняют цвет\nВаша очередь петь");
 function silence(){
   const len=8000*14, arr=new Uint8Array(44+len),dv=new DataView(arr.buffer);
   for(const [off,tag] of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])arr.set(enc.encode(tag),off);
   for(const [off,num] of [[4,len+36],[16,16],[24,8000],[28,8000],[40,len]])dv.setUint32(off,num,true);
   for(const [off,num] of [[20,1],[22,1],[32,1],[34,8]])dv.setUint16(off,num,true);
   arr.fill(128,44);
-  return new File([arr],"Пример без звука.wav",{type:"audio/wav"});
+  return new File([arr],tr("Пример без звука.wav"),{type:"audio/wav"});
 }
 function parseText(src,mode){
   const lines=[],units=[];
@@ -108,30 +109,32 @@ async function unpack(file){
 }
 
 
+let builtInExample=false;
 let player=new Audio(),track=null,duration=0,mode="line",marks=[],demo=false,dirty=false,busy=false;
 let parsed=parseText("",mode),built={lines:[],syllables:[]},peaks=[],painted=[],flash,frame=0,waveTick=-1;
 let duet=false,voices=[],autoDraft=false,activity=null,analyzing=false,stereo=null;
 let attached={cover:null,clip:null},revision=0,ctl=null,reduce=0;
-const localStems=document.documentElement.hasAttribute("data-local-stems")&&!!$("stemOptions");
+const browserDemo=document.documentElement.hasAttribute("data-demo");
+const localStems=!browserDemo&&document.documentElement.hasAttribute("data-local-stems")&&!!$("stemOptions");
 let stems=null,stemNote="",stemError=false,flattened=false;
-const localLyrics=document.documentElement.hasAttribute("data-local-lyrics")&&!!$("lyricsTools");
+const localLyrics=!browserDemo&&document.documentElement.hasAttribute("data-local-lyrics")&&!!$("lyricsTools");
 let ends=null,uncertain=new Set(),reviewIndex=-1;
 let prepared=null,recognition=null,lyricsNote="",lyricsError=false;
 let generatedLyrics="",suggestedTitle="";
-const localKfn=document.documentElement.hasAttribute("data-local-kfn");
+const localKfn=!browserDemo&&document.documentElement.hasAttribute("data-local-kfn");
 const binaryHeaders={"X-Nubo-Studio":"1","Content-Type":"application/octet-stream"};
 let inspection=null,suggestedArtist="",exportingKfn=false;
 const clock=t=>String(Math.floor(t/60000)).padStart(2,"0")+":"+String(Math.floor(t/1000)%60).padStart(2,"0")+"."+String(Math.floor(t%1000/10)).padStart(2,"0");
 function notify(message){
-  clearTimeout(flash);text("toast",message);$("toast").hidden=false;
+  clearTimeout(flash);text("toast",tr(message));$("toast").hidden=false;
   flash=setTimeout(()=>$("toast").hidden=true,3400);
 }
-function fail(err){notify(err instanceof SyntaxError?"Файл повреждён или не является проектом NUBO.":err.message||"Не удалось открыть файл.")}
+function fail(err){notify(err instanceof SyntaxError?tr("Файл повреждён или не является проектом NUBO."):err.message||tr("Не удалось открыть файл."))}
 function refreshTitle(){
   text("stageTitle",[$("artist").value.trim(),$("title").value.trim()].filter(Boolean).join("  ·  "));
-  document.title=(dirty?"• ":"")+($("title").value.trim()||"Новая песня")+" — NUBO Studio";
+  document.title=(dirty?"• ":"")+($("title").value.trim()||tr("Новая песня"))+" — NUBO Studio";
 }
-function modify(){dirty=true;refreshTitle();revision++}
+function modify(){builtInExample=false;dirty=true;refreshTitle();revision++}
 function validRelease(value){
   return typeof value==="string"&&/^[12][0-9]{3}(?:-(?:0[1-9]|1[0-2]))?$/.test(value);
 }
@@ -151,19 +154,19 @@ function renderKfn(){
   year.disabled=busy;
   year.setAttribute("aria-invalid",String(invalid));
   month.disabled=busy||!validRelease(year.value.trim());
-  month.options[0].textContent=month.disabled?"Месяц":"Только год";
+  month.options[0].textContent=month.disabled?tr("Месяц"):tr("Только год");
   const note=$("releaseStatus");
   note.hidden=!invalid&&!inspection;
-  note.textContent=invalid?"Укажите год от 1000 до 2999 или оставьте поле пустым.":inspection?"Читаю теги записи…":"";
+  note.textContent=invalid?tr("Укажите год от 1000 до 2999 или оставьте поле пустым."):inspection?tr("Читаю теги записи…"):"";
   const btn=$("saveKfn");
-  const reason=!track?"Сначала откройте проект или добавьте фонограмму.":
-    busy||inspection?"Дождитесь загрузки записи.":exportingKfn?"Экспортирую песню…":
-    waitingForMix()?"Дождитесь готовности звука.":recognition?"Дождитесь распознавания или отмените его.":
-    invalid?note.textContent:!marks.length||marks.length!==parsed.units.length?"Завершите разметку текста.":"";
+  const reason=!track?tr("Сначала откройте проект или добавьте фонограмму."):
+    busy||inspection?tr("Дождитесь загрузки записи."):exportingKfn?tr("Экспортирую песню…"):
+    waitingForMix()?tr("Дождитесь готовности звука."):recognition?tr("Дождитесь распознавания или отмените его."):
+    invalid?note.textContent:!marks.length||marks.length!==parsed.units.length?tr("Завершите разметку текста."):"";
   btn.disabled=!!reason;
-  btn.title=reason||"Скачать текущую песню с выбранным звуком и разметкой";
+  btn.title=reason||tr("Скачать текущую песню с выбранным звуком и разметкой");
   btn.setAttribute("aria-busy",String(exportingKfn));
-  btn.lastChild.textContent=exportingKfn?"Экспорт…":"Скачать .kfn";
+  btn.lastChild.textContent=exportingKfn?tr("Экспорт…"):tr("Скачать .kfn");
 }
 function addKfnControls(){
   const fields=document.createElement("fieldset");
@@ -234,6 +237,21 @@ async function inspectAudio(file){
   }
 }
 if(localKfn)addKfnControls();
+initLanguages(changeLanguage);
+function changeLanguage(){
+  // The bundled example is the only project whose text we translate.
+  // Edits, timing and active jobs stay in memory across language changes.
+  if(builtInExample&&!dirty&&mode==="line"){
+    $("title").value=tr("Проверка звука");
+    $("words").value=sampleText();
+    parsed=parseText($("words").value,mode);
+  }
+  for(const [key,asset] of Object.entries(assets)){
+    if(!attached[key])text(key+"Name",tr(asset.label));
+  }
+  clearTimeout(flash);$("toast").hidden=true;
+  renderAudioInfo();setReduce(reduce);drawList();syncPlay();
+}
 function setReduce(level){
   reduce=Math.max(0,Math.min(1,Number(level)||0));
   const pct=Math.round(reduce*100);
@@ -242,16 +260,16 @@ function setReduce(level){
   text("level",pct+"%");
   if(!stems?.minus)ctl?.set(reduce);
   if(localStems){renderStems();return}
-  text("reduceHint",demo||!track?"Добавьте стереозапись, чтобы услышать разницу.":stereo===false?
-    "В записи один канал. Фильтр может ослабить всю фонограмму.":
-    "Ослабляет голос по центру стереозаписи. Может затронуть инструменты.");
+  text("reduceHint",demo||!track?tr("Добавьте стереозапись, чтобы услышать разницу."):stereo===false?
+    tr("В записи один канал. Фильтр может ослабить всю фонограмму."):
+    tr("Ослабляет голос по центру стереозаписи. Может затронуть инструменты."));
 }
 function play(){
   if(!track||busy)return;
   // A Studio mix already contains its audible balance. Only legacy projects
   // that still carry a centre-attenuation setting need the old audio graph.
   if(!ctl&&(!localStems||(!stems?.minus&&reduce>0))){
-    ctl=vocalControl(player,()=>notify("В этом браузере подавление вокала недоступно."));
+    ctl=vocalControl(player,()=>notify(tr("В этом браузере подавление вокала недоступно.")));
     ctl.set(reduce);
   }
   ctl?.unlock();
@@ -277,24 +295,24 @@ function renderStems(){
   $("compare").hidden=!done;
   $("compare").disabled=busy||waiting||!!job?.candidate||!job?.value;
   $("compare").setAttribute("aria-pressed",String(!!job?.comparing));
-  text("compare",job?.comparing?"Слушать микс":"Сравнить с оригиналом");
+  text("compare",job?.comparing?tr("Слушать микс"):tr("Сравнить с оригиналом"));
   for(const id of ["reduce","level","stemScale"])$(id).hidden=!done;
   $("reduce").disabled=!done||busy;
-  text("stemEnd","Минус");
-  text("vocalLabel",done?"Убрать вокал":"Отделение вокала · ИИ");
-  const message=!usable?"Добавьте запись, чтобы отделить голос от музыки на этом ПК.":
-    tooLong?"Для отделения вокала выберите запись до 10 минут.":
+  text("stemEnd",tr("Минус"));
+  text("vocalLabel",done?tr("Убрать вокал"):tr("Отделение вокала · ИИ"));
+  const message=!usable?tr("Добавьте запись, чтобы отделить голос от музыки на этом ПК."):
+    tooLong?tr("Для отделения вокала выберите запись до 10 минут."):
     processing?job.status:
-    done?(job.pending?"Сводим дорожки…":job.comparing?"Сейчас звучит оригинал. При сохранении останется выбранный микс.":
-      "Настройте долю минуса. При 100% звучит только отделённая музыка."):
-    flattened?"В этой записи уже сохранён готовый микс. Для новой обработки лучше выбрать исходную песню.":
-    "ИИ обработает песню на этом ПК. Запись останется здесь. Это может занять несколько минут.";
-  text("stemState",stemNote||message);
+    done?(job.pending?tr("Сводим дорожки…"):job.comparing?tr("Сейчас звучит оригинал. При сохранении останется выбранный микс."):
+      tr("Настройте долю минуса. При 100% звучит только отделённая музыка.")):
+    flattened?tr("В этой записи уже сохранён готовый микс. Для новой обработки лучше выбрать исходную песню."):
+    tr("ИИ обработает песню на этом ПК. Запись останется здесь. Это может занять несколько минут.");
+  text("stemState",tr(stemNote||message));
   $("stemState").dataset.error=String(stemError);
   $("reduceHint").hidden=!usable||processing;
-  text("reduceHint",done?"В .nbo войдёт выбранный микс. Сохраните исходник отдельно.":
-    reduce?"В старом проекте включён фильтр. ИИ получит исходную запись без него.":
-    "Послушайте исходную запись перед обработкой.");
+  text("reduceHint",done?tr("В .nbo войдёт выбранный микс. Сохраните исходник отдельно."):
+    reduce?tr("В старом проекте включён фильтр. ИИ получит исходную запись без него."):
+    tr("Послушайте исходную запись перед обработкой."));
   $("save").disabled=!track||busy||waiting;
 }
 function progress(job,n){
@@ -325,7 +343,8 @@ function disposeStems(){
 }
 function stemFailure(job,error){
   if(!validJob(job))return;
-  const message=error?.message||"Не удалось отделить вокал. Повторите попытку.";
+  const message=error instanceof TypeError?"Нет связи с локальной студией. Повторите попытку.":
+    error?.message||"Не удалось отделить вокал. Повторите попытку.";
   if(!job.selected){
     const previous=job.previous;
     disposeStems();setReduce(previous);
@@ -370,7 +389,7 @@ function bindPlayer(media){
   player=media;
   player.onplay=player.onpause=player.onended=syncPlay;
   player.onseeked=()=>{syncClip();paint(true)};
-  player.onerror=()=>notify("Не удалось проиграть звук. Попробуйте MP3 или WAV.");
+  player.onerror=()=>notify(tr("Не удалось проиграть звук. Попробуйте MP3 или WAV."));
 }
 // Use one clock for the waveform, text, clip and sound. Stage the new file
 // first and pick up the exact current position when its metadata is ready.
@@ -421,7 +440,7 @@ function requestMix(amount){
 }
 // The local AI jobs share a single immutable WAV. Replacing the track drops
 // the cache, while cancelling one task leaves the other free to finish.
-const STEM_WORKER="/studio-stems.js";
+const STEM_WORKER="./studio-stems.js";
 const jobKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 function clearPrepared(){
   const old=prepared;prepared=null;
@@ -521,16 +540,16 @@ function renderLyrics(){
   $("transcribe").hidden=!!job;
   $("transcribe").disabled=!!job||!track||busy||demo||duration>600100;
   $("lyricsLanguage").disabled=!!job;
-  text("transcribe",ends||lyricsError||(!demo&&$("words").value.trim())?"Распознать заново":"Распознать текст");
+  text("transcribe",ends||lyricsError||(!demo&&$("words").value.trim())?tr("Распознать заново"):tr("Распознать текст"));
   $("lyricsMeter").hidden=$("lyricsCancel").hidden=!job;
   if(job){
     $("lyricsProgress").value=job.pct;text("lyricsPercent",job.pct+"%");
   }
   $("lyricsState").dataset.error=String(lyricsError);
-  text("lyricsState",job?.stage||lyricsNote||(duration>600100?"Для распознавания нужна запись до 10 минут.":
-    ends?"Проверьте слова и время каждого слога на слух.":
-    !demo&&track&&$("words").value.trim()?"Вы можете заменить текст и метки новой расшифровкой.":
-    "ИИ на этом ПК распознает слова и укажет время каждого слога."));
+  text("lyricsState",tr(job?.stage)||(typeof lyricsNote==="function"?lyricsNote():tr(lyricsNote))||(duration>600100?tr("Для распознавания нужна запись до 10 минут."):
+    ends?tr("Проверьте слова и время каждого слога на слух."):
+    !demo&&track&&$("words").value.trim()?tr("Вы можете заменить текст и метки новой расшифровкой."):
+    tr("ИИ на этом ПК распознает слова и укажет время каждого слога.")));
 }
 function stopLyrics(note="Распознавание отменено."){
   const job=recognition;
@@ -545,7 +564,7 @@ function stopLyrics(note="Распознавание отменено."){
 }
 function editedLyrics(){
   generatedLyrics="";
-  if(recognition)stopLyrics("Распознавание остановлено. Ваши изменения сохранены в редакторе.");
+  if(recognition)stopLyrics(tr("Распознавание остановлено. Ваши изменения сохранены в редакторе."));
   else {lyricsError=false;lyricsNote=""}
 }
 function clearTiming(){
@@ -586,15 +605,15 @@ function applyTranscript(data){
   voices=p.lines.map((_,i)=>voices[i]??(duet?1+i%2:0));
   autoDraft=true;
   const words=Number.isInteger(data.word_count)&&data.word_count>0?data.word_count:lyrics.split(/\s+/).length;
-  lyricsNote="Готово · слов "+words+", слогов "+count+". "+(uncertain.size?
-    "Янтарным отмечены слоги для проверки.":"Проверьте текст и подсветку на слух.");
+  lyricsNote=()=>tr("Готово · слов ")+words+tr(", слогов ")+count+". "+(uncertain.size?
+    tr("Янтарным отмечены слоги для проверки."):tr("Проверьте текст и подсветку на слух."));
   $("list").scrollTop=0;
-  modify();notify("Текст размечен по слогам. Проверьте подсветку.");
+  modify();notify(tr("Текст размечен по слогам. Проверьте подсветку."));
 }
 async function recognize(automatic=false){
   if(!localLyrics||recognition||busy||!track||demo||duration>600100)return;
   if(($("words").value.trim()||marks.length)&&(automatic||
-    !confirm("Заменить ваш текст и метки после успешного распознавания?")))return;
+    !confirm(tr("Заменить ваш текст и метки после успешного распознавания?"))))return;
   const job=recognition={key:jobKey(),abort:new AbortController(),pct:0,automatic,
     stage:"Подготавливаю запись на этом ПК…",before:lyricsSnapshot()};
   lyricsNote="";lyricsError=false;update();
@@ -690,7 +709,7 @@ function setAttachment(key,file){
   preview.removeAttribute("src");
   preview.hidden=!file;
   attached[key]=file||null;
-  text(key+"Name",file?file.name:assets[key].label);
+  text(key+"Name",file?file.name:tr(assets[key].label));
   $("remove"+cap).hidden=!file;
   if(file)preview.src=URL.createObjectURL(file);
   if(key==="clip")preview.load();
@@ -699,14 +718,14 @@ async function attach(key,file){
   if(!file||busy)return;
   const {types,limit}=assets[key],ext=file.name.split(".").pop().toLowerCase();
   if(!Object.hasOwn(types,ext))throw Error(key==="clip"?"Поддерживаются MP4 и WebM.":"Поддерживаются JPEG, PNG и WebP.");
-  if(!file.size||file.size>limit)throw Error("Выберите файл до "+(limit/MiB)+" МБ.");
+  if(!file.size||file.size>limit)throw Error(tr("Выберите файл до ")+(limit/MiB)+tr(" МБ."));
   const source=new File([file],file.name,{type:types[ext]});
   const current=track;
   await checkSignature(source);
   if(busy||current!==track)return;
   setAttachment(key,source);
   modify();
-  if(key==="clip")notify("Видеофон воспроизводится без звука. Проект сохраняет исходный файл целиком.");
+  if(key==="clip")notify(tr("Видеофон воспроизводится без звука. Проект сохраняет исходный файл целиком."));
 }
 for(const key of Object.keys(assets)){
   const cap=key==="clip"?"Clip":"Cover";
@@ -715,7 +734,7 @@ for(const key of Object.keys(assets)){
   $(key).onchange=e=>{attach(key,e.target.files[0]).catch(fail);e.target.value=""};
   $(key+"Preview").onerror=()=>{
     if(!attached[key])return;
-    notify("Браузер не может показать "+(key==="clip"?"этот видеофон. Попробуйте MP4 с H.264.":"обложку. Попробуйте JPEG."));
+    notify(tr("Браузер не может показать ")+(key==="clip"?tr("этот видеофон. Попробуйте MP4 с H.264."):tr("обложку. Попробуйте JPEG.")));
     $(key+"Preview").hidden=true;
   };
 }
@@ -828,7 +847,7 @@ function suggestMarks(){
   const units=parsed.units;
   if(!units.length||!track||analyzing||busy)return;
   if(units.length>duration)throw Error("Слишком много фрагментов для такой короткой записи.");
-  if(marks.length&&!demo&&!confirm("Заменить текущие метки приблизительной разметкой?"))return;
+  if(marks.length&&!demo&&!confirm(tr("Заменить текущие метки приблизительной разметкой?")))return;
   const weights=units.map((item,i)=>{
     const value=item.text.trim();
     const vowels=value.match(/[аеёиоуыэюяaeiouy]/gi)?.length||0;
@@ -863,7 +882,7 @@ function suggestMarks(){
   }
   editedLyrics();clearTiming();player.pause();marks=guess;autoDraft=true;modify();drawList();seek(Math.max(0,marks[0]-650));
   $("list").scrollTop=0;
-  notify(activity?"Метки оценены по записи и длине фраз. Проверьте их на слух.":"Метки распределены по длине фраз. Проверьте их на слух.");
+  notify(activity?tr("Метки оценены по записи и длине фраз. Проверьте их на слух."):tr("Метки распределены по длине фраз. Проверьте их на слух."));
 }
 function paint(force=false){
   const t=position(),ix=active(marks,t),line=parsed.units[Math.max(0,ix)]?.line??0;
@@ -876,7 +895,7 @@ function paint(force=false){
       const span=document.createElement("span");span.textContent=part.text;
       $("sing").append(span);return span;
     });
-    if(!parts.length)text("sing","Здесь появится текст");
+    if(!parts.length)text("sing",tr("Здесь появится текст"));
     text("next",parsed.lines[line+1]?.text||"");
     painted=[line,spans,parts,-2];$("screen").scrollTop=0;
   }
@@ -904,7 +923,7 @@ function paint(force=false){
 }
 function syncPlay(){
   syncClip();
-  const label=player.paused?"Слушать":"Пауза";
+  const label=player.paused?tr("Слушать"):tr("Пауза");
   for(const id of ["playIcon","listenIcon","stagePlayIcon"])$(id).setAttribute("href",player.paused?"#i-play":"#i-pause");
   text("listenText",label);text("stagePlayText",label);
   $("play").setAttribute("aria-label",label);
@@ -915,20 +934,20 @@ function syncPlay(){
 function update(){
   built=compile(parsed,mode,marks,duration);
   const total=parsed.units.length,n=marks.length,done=n===total&&total>0;
-  text("count",n+" из "+total);
-  text("lineCount","Строк · "+parsed.lines.length);
+  text("count",n+tr(" из ")+total);
+  text("lineCount",tr("Строк · ")+parsed.lines.length);
   $("bar").style.width=(total?n/total*100:0)+"%";
-  text("badge",!track?"Без аудио":demo?"Пример без звука":autoDraft?"Авторазметка":done?"Готово":"Черновик");
+  text("badge",!track?tr("Без аудио"):demo?tr("Пример без звука"):autoDraft?tr("Авторазметка"):done?tr("Готово"):tr("Черновик"));
   $("review").hidden=!autoDraft||!done;
   $("auto").disabled=!total||!track||busy||analyzing;
   $("auto").setAttribute("aria-busy",analyzing?"true":"false");
   $("duet").checked=duet;
   $("duetHint").hidden=!duet;
   $("precision").hidden=duet||!!uncertain.size;
-  text("precision",ends?"Начало и конец, с":"Метки в секундах");
+  text("precision",ends?tr("Начало и конец, с"):tr("Метки в секундах"));
   if($("lyricsReview")){
     $("lyricsReview").hidden=!uncertain.size;
-    text("lyricsReview","Проверить слоги · "+uncertain.size);
+    text("lyricsReview",tr("Проверить слоги · ")+uncertain.size);
   }
   $("list").classList.toggle("with-voices",duet);
   $("list").classList.toggle("with-ends",!!ends);
@@ -937,17 +956,17 @@ function update(){
   for(const id of ["play","stagePlay","fullscreen","seek","start","rewind"])$(id).disabled=!track||busy;
   $("undo").disabled=$("reset").disabled=!n||busy;
   $("mark").disabled=!total||!track||busy;
-  text("markLabel",done?"Слушать с начала":mode==="part"?"Метка фразы":"Метка строки");
+  text("markLabel",done?tr("Слушать с начала"):mode==="part"?tr("Метка фразы"):tr("Метка строки"));
   $("mark").querySelector("kbd").hidden=done;
   $("mark").querySelector("use").setAttribute("href",done?"#i-play":"#i-time");
-  text("status",!track?"Выберите фонограмму, затем добавьте текст.":
-    recognition?"Распознаём текст. Если вы начнёте редактировать слова или метки, распознавание остановится.":
-    !total?"Введите текст песни. Одна фраза на строку.":
-    analyzing?"Анализируем громкость и паузы на вашем устройстве…":
-    autoDraft&&done&&ends?"Сверьте текст и подсветку на слух. Справа у каждого слога указаны начало и конец в секундах.":
-    autoDraft&&done?"Это приблизительная разметка без распознавания слов. Послушайте запись и уточните время в полях справа.":
-    done?(demo?"Пример без звука. Нажмите ▶ для просмотра или выберите свою фонограмму.":"Разметка готова. Проверьте подсветку и скачайте проект."):
-    "Включите воспроизведение и нажимайте пробел в начале "+(mode==="line"?"строки":"слова или слога")+". Время можно править в секундах.");
+  text("status",!track?tr("Выберите фонограмму, затем добавьте текст."):
+    recognition?tr("Распознаём текст. Если вы начнёте редактировать слова или метки, распознавание остановится."):
+    !total?tr("Введите текст песни. Одна фраза на строку."):
+    analyzing?tr("Анализируем громкость и паузы на вашем устройстве…"):
+    autoDraft&&done&&ends?tr("Сверьте текст и подсветку на слух. Справа у каждого слога указаны начало и конец в секундах."):
+    autoDraft&&done?tr("Это приблизительная разметка без распознавания слов. Послушайте запись и уточните время в полях справа."):
+    done?(demo?tr("Пример без звука. Нажмите ▶ для просмотра или выберите свою фонограмму."):tr("Разметка готова. Проверьте подсветку и скачайте проект.")):
+    tr("Включите воспроизведение и нажимайте пробел в начале ")+(mode==="line"?tr("строки"):tr("слова или слога"))+tr(". Время можно править в секундах."));
   refreshTitle();paint(true);renderStems();renderLyrics();
 }
 function drawList(scroll=false,changed=-1){
@@ -959,17 +978,17 @@ function drawList(scroll=false,changed=-1){
     const item=parsed.units[i],row=document.createElement("div"),idx=document.createElement("span"),word=document.createElement("button");
     row.className="cue"+(i===marks.length?" pending":"");
     idx.className="idx";idx.textContent=String(i+1).padStart(2,"0");
-    word.textContent=item.text;word.title="Перейти к метке";word.disabled=i>=marks.length;
-    if(uncertain.has(i)){row.classList.add("uncertain");word.title="Проверьте слог на слух · перейти к метке"}
+    word.textContent=item.text;word.title=tr("Перейти к метке");word.disabled=i>=marks.length;
+    if(uncertain.has(i)){row.classList.add("uncertain");word.title=tr("Проверьте слог на слух · перейти к метке")}
     word.onclick=()=>seek(marks[i]);row.append(idx,word);
     if(duet){
       const toggle=document.createElement("button");
       toggle.className="voice";
       const voice=voices[item.line]||0;
       toggle.dataset.voice=String(voice);
-      toggle.textContent=voice?"Голос "+voice:"Вместе";
-      toggle.title="Сменить исполнителя всей строки";
-      toggle.setAttribute("aria-label","Строка "+(item.line+1)+" · "+toggle.textContent+" · сменить голос");
+      toggle.textContent=voice?tr("Голос ")+voice:tr("Вместе");
+      toggle.title=tr("Сменить исполнителя всей строки");
+      toggle.setAttribute("aria-label",tr("Строка ")+(item.line+1)+" · "+toggle.textContent+tr(" · сменить голос"));
       toggle.onclick=()=>{
         editedLyrics();
         voices[item.line]=(voice+1)%3;
@@ -980,18 +999,18 @@ function drawList(scroll=false,changed=-1){
     }
     if(i<marks.length){
       const input=document.createElement("input");input.type="number";input.step=".001";input.min=0;
-      input.setAttribute("aria-label","Метка "+(i+1)+", секунды");input.title="Секунды · шаг 0,001 с";input.value=(marks[i]/1000).toFixed(3);
+      input.setAttribute("aria-label",tr("Метка ")+(i+1)+tr(", секунды"));input.title=tr("Секунды · шаг 0,001 с");input.value=(marks[i]/1000).toFixed(3);
       // A result must never replace a time while a user is still typing it.
       input.oninput=()=>{if(recognition){editedLyrics();update()}};
       function timeEdited(){
         editedLyrics();
-        uncertain.delete(i);row.classList.remove("uncertain");word.title="Перейти к метке";
+        uncertain.delete(i);row.classList.remove("uncertain");word.title=tr("Перейти к метке");
         modify();update();seek(marks[i]);
       }
       input.onchange=()=>{
         const t=Math.round(input.valueAsNumber*1000);
         if(!Number.isFinite(t)||t<=(marks[i-1]??-1)||t>=(marks[i+1]??duration)){
-          notify("Время должно находиться между соседними метками.");input.value=(marks[i]/1000).toFixed(3);return;
+          notify(tr("Время должно находиться между соседними метками."));input.value=(marks[i]/1000).toFixed(3);return;
         }
         marks[i]=t;
         input.value=(t/1000).toFixed(3);
@@ -1009,15 +1028,15 @@ function drawList(scroll=false,changed=-1){
       if(ends){
         const times=document.createElement("span"),end=input.cloneNode();
         times.className="times";
-        input.title="Начало слога, с";
-        end.title="Конец слога, с";end.setAttribute("aria-label","Конец слога "+(i+1)+", секунды");
+        input.title=tr("Начало слога, с");
+        end.title=tr("Конец слога, с");end.setAttribute("aria-label",tr("Конец слога ")+(i+1)+tr(", секунды"));
         end.value=(ends[i]/1000).toFixed(3);
         end.oninput=input.oninput;
         end.onkeydown=e=>{if(e.key==="Enter")end.blur()};
         end.onchange=()=>{
           const t=Math.round(end.valueAsNumber*1000);
           if(!Number.isFinite(t)||t<=marks[i]||t>(marks[i+1]??duration)){
-            notify("Конец слога должен быть после его начала и не позже следующей метки.");
+            notify(tr("Конец слога должен быть после его начала и не позже следующей метки."));
             end.value=(ends[i]/1000).toFixed(3);return;
           }
           ends[i]=t;end.value=(t/1000).toFixed(3);timeEdited();
@@ -1025,7 +1044,7 @@ function drawList(scroll=false,changed=-1){
         times.append(input,end);row.append(times);
       }else row.append(input);
     }else{
-      const wait=document.createElement("span");wait.className="waiting";wait.textContent=i===marks.length?"Далее":"—";row.append(wait);
+      const wait=document.createElement("span");wait.className="waiting";wait.textContent=i===marks.length?tr("Далее"):"—";row.append(wait);
     }
     if(incremental)list.children[i].replaceWith(row);else frag.append(row);
   }
@@ -1093,7 +1112,7 @@ function rebuild(){
   else if(p.units.length!==parsed.units.length){
     let same=0;
     while(same<marks.length&&parsed.units[same]?.text===p.units[same]?.text)same++;
-    if(same<marks.length){marks=marks.slice(0,same);notify("После изменения текста разметьте новые фразы и продолжение.")}
+    if(same<marks.length){marks=marks.slice(0,same);notify(tr("После изменения текста разметьте новые фразы и продолжение."))}
     if(!marks.length)clearTiming();
     else{
       if(ends)ends=ends.slice(0,same);
@@ -1110,7 +1129,7 @@ function rebuild(){
   parsed=p;modify();drawList(false,redraw);
 }
 function reset(){
-  if(!marks.length||!confirm("Сбросить разметку и начать с начала? Текст и звук останутся."))return;
+  if(!marks.length||!confirm(tr("Сбросить разметку и начать с начала? Текст и звук останутся.")))return;
   editedLyrics();clearTiming();marks=[];player.pause();seek(0);modify();drawList(true);
 
 }
@@ -1121,7 +1140,7 @@ function mark(){
   }
   const t=position();
   if(t>=(duration)||t<=(marks.at(-1)??-1)){
-    notify("Перейдите к следующей фразе или отмените последнюю метку.");return;
+    notify(tr("Перейдите к следующей фразе или отмените последнюю метку."));return;
   }
   editedLyrics();
   if(ends){
@@ -1132,7 +1151,7 @@ function mark(){
 }
 
 
-function replaceAllowed(){return !dirty||confirm("Заменить текущий проект? Несохранённые правки будут потеряны.")}
+function replaceAllowed(){return !dirty||confirm(tr("Заменить текущий проект? Несохранённые правки будут потеряны."))}
 function leaveTrack(){
   if(localKfn){
     inspection?.abort.abort();inspection=null;suggestedArtist="";
@@ -1146,18 +1165,22 @@ function leaveTrack(){
   if(player.src)URL.revokeObjectURL(player.src);
   player=new Audio();track=null;duration=0;peaks=[];stereo=null;activity=null;analyzing=false;
 }
+function renderAudioInfo(){
+  text("audioName",!track||demo?tr("Добавить MP3"):track.name);
+  text("audioInfo",!track||demo?tr("MP3, WAV, M4A, OGG или FLAC · до 120 МБ"):track.name.split(".").pop().toUpperCase()+" · "+clock(duration).slice(0,-3)+tr("  ·  Заменить файл"));
+}
 function blank(){
   if(busy||!replaceAllowed())return;
-  leaveTrack();dirty=demo=false;
+  leaveTrack();builtInExample=dirty=demo=false;
   if(localKfn)setRelease("");
   for(const key of Object.keys(assets))setAttachment(key,null);
   setReduce(0);duet=autoDraft=false;voices=[];
   $("title").value=$("artist").value=$("words").value="";
   $("mode").value=mode="line";marks=[];parsed=parseText("",mode);
-  text("audioName","Добавить MP3");text("audioInfo","MP3, WAV, M4A, OGG или FLAC · до 120 МБ");
+  renderAudioInfo();
   text("duration","/ 00:00");$("seek").max=1;drawList();syncPlay();revision++;
 }
-const editControls=["source","open","clear","drop","artist","title","words","mode","reduce","addCover","addClip","removeClip","removeCover","duet","review"];
+const editControls=["langRu","langEn","source","open","clear","drop","artist","title","words","mode","reduce","addCover","addClip","removeClip","removeCover","duet","review"];
 async function load(file,meta=null,isDemo=false,extras={}){
   if(!file||busy)return false;
   const ext=file.name.split(".").pop().toLowerCase();
@@ -1169,8 +1192,8 @@ async function load(file,meta=null,isDemo=false,extras={}){
   const replaceGenerated=replacing&&localLyrics&&$("autoLyrics").checked&&generatedLyrics&&generatedLyrics===$("words").value;
   const updateTitle=replacing&&(localLyrics||localKfn)&&suggestedTitle&&suggestedTitle===$("title").value;
   if(replacing&&marks.length&&!confirm(replaceGenerated?
-    "Удалить распознанный текст и метки этой песни и распознать новую запись?":
-    "При смене фонограммы текст останется, а метки сбросятся. Заменить звук?"))return false;
+    tr("Удалить распознанный текст и метки этой песни и распознать новую запись?"):
+    tr("При смене фонограммы текст останется, а метки сбросятся. Заменить звук?")))return false;
   const media=new Audio(),url=URL.createObjectURL(file.slice(0,file.size,type));
   busy=true;
   for(const id of editControls)$(id).disabled=true;
@@ -1190,7 +1213,7 @@ async function load(file,meta=null,isDemo=false,extras={}){
     if(!Number.isInteger(ms)||ms<1||ms>MAXTIME)throw Error("Продолжительность записи должна быть не больше двух часов.");
     const nextMode=meta?.editor.mode??mode;
     const freshLyrics=replaceGenerated&&ms<=600100&&$("autoLyrics").checked;
-    const nextWords=meta?.editor.text??(freshLyrics||demo&&$("words").value===sampleText?"":$("words").value);
+    const nextWords=meta?.editor.text??(freshLyrics||demo&&$("words").value===sampleText()?"":$("words").value);
     const nextParsed=parseText(nextWords,nextMode),nextMarks=meta?.editor.marks??[];
     if(!validMarks(nextParsed,nextMarks,ms))throw Error("Последняя метка выходит за пределы фонограммы.");
     const replaceExample=demo;
@@ -1199,6 +1222,7 @@ async function load(file,meta=null,isDemo=false,extras={}){
       if(replacing&&suggestedArtist&&suggestedArtist===$("artist").value)$("artist").value="";
     }
     leaveTrack();track=file;bindPlayer(media);duration=ms;peaks=[];
+    builtInExample=isDemo;
     demo=isDemo||!!meta?.silent_example;
     $("words").value=nextWords;mode=$("mode").value=nextMode;parsed=nextParsed;marks=nextMarks;
     autoDraft=meta?.editor.auto===true;
@@ -1221,18 +1245,17 @@ async function load(file,meta=null,isDemo=false,extras={}){
       if(freshLyrics||replaceExample&&!nextWords)voices=[];
       if(localLyrics&&nextWords.trim()&&ms<=600100)
         lyricsNote="Ваш текст остался в редакторе. Для замены нажмите «Распознать заново».";
-      if(replaceExample&&$("title").value==="Проверка звука")$("title").value="";
+      if(replaceExample&&$("title").value===tr("Проверка звука"))$("title").value="";
       if(replaceExample&&$("artist").value==="NUBO Studio")$("artist").value="";
       if(updateTitle||!$("title").value.trim()){
         suggestedTitle=file.name.replace(/\.[^.]+$/,"").slice(0,150);
         $("title").value=suggestedTitle;
       }
     }
-    text("audioName",demo?"Добавить MP3":file.name);
-    text("audioInfo",demo?"MP3, WAV, M4A, OGG или FLAC · до 120 МБ":ext.toUpperCase()+" · "+clock(ms).slice(0,-3)+"  ·  Заменить файл");
+    renderAudioInfo();
     text("duration","/ "+clock(ms).slice(0,-3));$("seek").max=ms;
     dirty=!meta;drawList();$("list").scrollTop=0;syncPlay();
-    if(isDemo)seek(1650);else if(meta)notify("Проект открыт. Можно продолжить разметку.");
+    if(isDemo)seek(1650);else if(meta)notify(tr("Проект открыт. Можно продолжить разметку."));
     if(localKfn&&!meta&&!demo)inspectAudio(file);
     if(localLyrics&&!meta&&!demo&&!nextWords.trim()&&$("autoLyrics").checked&&duration<=600100){
       queueMicrotask(()=>{if(track===file&&$("autoLyrics").checked)recognize(true)});
@@ -1252,7 +1275,8 @@ function makeProject(){
   if(release&&!validRelease(release))throw Error("Укажите год от 1000 до 2999 или оставьте поле пустым.");
   const audio=stems?.selected||track;
   const filetype=stems?.selected?"audio/wav":Object.values(audioTypes).includes(track.type)?track.type:audioTypes[track.name.split(".").pop().toLowerCase()];
-  const filename=stems?.selected?track.name.replace(/\.[^.]*$/,"").slice(0,280)+" - NUBO.wav":track.name;
+  const filename=stems?.selected?track.name.replace(/\.[^.]*$/,"").slice(0,280)+" - NUBO.wav":
+    builtInExample?tr("Пример без звука.wav"):track.name;
   const meta={format:"nubo-karaoke",version:1,artist:$("artist").value,title:$("title").value,
     ...(release?{release_date:release}:{}),
     duration_ms:duration,silent_example:demo,complete:!!marks.length&&marks.length===parsed.units.length,
@@ -1293,26 +1317,26 @@ async function saveKfn(){
     if(!output.size||/^text\//i.test(output.type))throw Error("Студия не вернула файл .kfn. Повторите попытку.");
     downloadFile(output,project.file.name.replace(/\.nbo$/i,".kfn"));
     // Exporting a snapshot never marks the editable NBO project as saved.
-    notify(project.revision===revision?"Файл .kfn передан в загрузки. Для дальнейших правок сохраните и проект .nbo.":
-      "В .kfn вошла версия на момент экспорта. Последующие изменения остались в редакторе.");
+    notify(project.revision===revision?tr("Файл .kfn передан в загрузки. Для дальнейших правок сохраните и проект .nbo."):
+      tr("В .kfn вошла версия на момент экспорта. Последующие изменения остались в редакторе."));
   }catch(e){
-    notify(e instanceof TypeError?"Нет связи с локальной студией. Повторите попытку.":e.message);
+    notify(e instanceof TypeError?tr("Нет связи с локальной студией. Повторите попытку."):e.message);
   }finally{exportingKfn=false;renderKfn()}
 }
 function save(){
   if(!track||busy)return;
-  if(waitingForMix())return notify("Дождитесь готовности звука перед сохранением.");
+  if(waitingForMix())return notify(tr("Дождитесь готовности звука перед сохранением."));
   try{
     const {file,meta}=makeProject();
     downloadFile(file,file.name);
     dirty=false;refreshTitle();
-    notify((meta.complete?"Проект":"Черновик")+" передан в загрузки. Проверьте сохранение файла.");
+    notify((meta.complete?tr("Проект"):tr("Черновик"))+tr(" передан в загрузки. Проверьте сохранение файла."));
   }catch(e){fail(e)}
 }
 async function openProject(file){
   if(!file||busy)return false;
   if(!/\.(nbo|nubo)$/i.test(file.name)){
-    notify("Выберите проект .nbo или .nubo.");
+    notify(tr("Выберите проект .nbo или .nubo."));
     return false;
   }
   try{
@@ -1354,7 +1378,7 @@ $("duet").onchange=()=>{
 };
 $("words").oninput=rebuild;
 $("mode").onchange=()=>{
-  if(marks.length&&!demo&&!confirm("Сменить способ разметки? Старые метки сбросятся.")){$("mode").value=mode;return}
+  if(marks.length&&!demo&&!confirm(tr("Сменить способ разметки? Старые метки сбросятся."))){$("mode").value=mode;return}
   player.pause();seek(0);marks=[];clearTiming();mode=$("mode").value;rebuild();
 };
 $("play").onclick=$("listen").onclick=$("stagePlay").onclick=()=>{if(player.paused)play();else player.pause()};
@@ -1363,7 +1387,7 @@ function isExpanded(){return stage.classList.contains("expanded")}
 function setExpanded(expanded){
   stage.classList.toggle("expanded",expanded);
   for(const el of document.querySelectorAll("header,aside,#sync,.deck > :not(.stage)"))el.inert=expanded;
-  const label=expanded?"Выйти из полноэкранного режима (Esc)":"На весь экран";
+  const label=expanded?tr("Выйти из полноэкранного режима (Esc)"):tr("На весь экран");
   $("fullscreen").title=label;
   $("fullscreen").setAttribute("aria-label",label);
   $("fullscreenIcon").setAttribute("href",expanded?"#i-collapse":"#i-expand");
@@ -1411,5 +1435,5 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 lamps();
-load(silence(),{artist:"NUBO Studio",title:"Проверка звука",editor:{text:sampleText,mode:"line",marks:[400,3900,7400,10600]}},true)
+load(silence(),{artist:"NUBO Studio",title:tr("Проверка звука"),editor:{text:sampleText(),mode:"line",marks:[400,3900,7400,10600]}},true)
   .catch(()=>blank());

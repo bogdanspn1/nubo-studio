@@ -15,6 +15,7 @@ PLAYER = Path(__file__).resolve().parent / "player"
 ASSETS = {
     "/studio.html": "text/html",
     "/studio-editor.js": "text/javascript",
+    "/studio-i18n.js": "text/javascript",
     "/studio-editor.css": "text/css",
     "/studio-stems.js": "text/javascript",
     "/vocal-filter.js": "text/javascript",

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#131315">
 <meta name="description" content="Создайте свою караоке-песню из MP3. Настройте голос, разметьте текст и сохраните проект в формате NUBO.">
 <title>NUBO Studio · Редактор караоке</title>
-<link rel="stylesheet" href="/studio-editor.css">
+<link rel="stylesheet" href="./studio-editor.css">
 </head>
 <body>
 <svg class="symbols" width="0" height="0" aria-hidden="true">
@@ -33,6 +33,11 @@
     <div class="identity">
       <h1 class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>NUBO <span>Studio</span></h1>
       <small class="local">Локальная версия</small>
+      <small class="demoOnly">Демо в браузере</small>
+      <div class="languages" role="group" aria-label="Язык интерфейса">
+        <button type="button" id="langRu" lang="ru" aria-label="Русский" aria-pressed="true">RU</button>
+        <button type="button" id="langEn" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
     </div>
     <nav class="tools">
       <button id="clear" class="flat"><svg><use href="#i-plus"/></svg>Новый</button>
@@ -46,6 +51,10 @@
 <input hidden type="file" id="cover" accept="image/jpeg,image/png,image/webp">
 <input hidden type="file" id="clip" accept="video/mp4,video/webm">
 <main class="wrap">
+  <div class="demoOnly demoNote">
+    <span>Звук и текст остаются в браузере. Скачайте .nbo, чтобы сохранить работу. Для экспорта KFN нужна локальная версия.</span>
+    <a href="https://github.com/bogdanspn1/nubo-studio" target="_blank" rel="noopener noreferrer">Установить NUBO Studio</a>
+  </div>
   <aside>
     <section class="card">
       <h2><span class="num">01</span>Фонограмма</h2>
@@ -152,7 +161,7 @@
       <div class="between">
         <span class="muted" id="count"></span>
         <div class="row">
-          <button id="undo" title="Удалить последнюю метку"><svg><use href="#i-undo"/></svg>Отменить</button>
+          <button id="undo" title="Удалить последнюю метку"><svg><use href="#i-undo"/></svg>Отменить метку</button>
           <button id="reset" class="flat">Сбросить метки</button>
         </div>
       </div>
@@ -170,6 +179,6 @@
   </div>
 </main>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="/studio-editor.js"></script>
+<script type="module" src="./studio-editor.js"></script>
 </body>
 </html>
