@@ -4,12 +4,23 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
+import time
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "previews"
 OUT.mkdir(parents=True, exist_ok=True)
 size = {"width": 1440, "height": 960}
+
+
+def wait_until_playing(page, target_ms):
+    seek = page.locator("#seek")
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if int(seek.input_value()) >= target_ms:
+            return
+        time.sleep(.08)
+    raise AssertionError(f"Preview did not reach {target_ms} ms")
 
 
 def exercise(browser, base, locale):
@@ -31,13 +42,13 @@ def exercise(browser, base, locale):
     page.screenshot(path=OUT / f"editor-{locale}.png")
     page.locator("#start").click()
     page.locator("#play").click()
-    page.wait_for_function("Number(document.querySelector('#seek').value) > 2000")
+    wait_until_playing(page, 2000)
     page.locator("#fullscreen").click()
     page.locator("#stagePlay").wait_for(state="visible")
     page.mouse.move(0, 0)
-    page.wait_for_function("Number(document.querySelector('#seek').value) > 5200")
+    wait_until_playing(page, 5200)
     page.screenshot(path=OUT / f"stage-{locale}.png")
-    page.wait_for_function("Number(document.querySelector('#seek').value) > 9700")
+    wait_until_playing(page, 9700)
     page.keyboard.press("Space")
     page.keyboard.press("Escape")
     page.locator("#stagePlay").wait_for(state="hidden")
