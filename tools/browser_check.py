@@ -60,7 +60,7 @@ def exercise(browser, base, locale):
     video = page.video
     ctx.close()
     if video:
-        video.path().rename(OUT / "walkthrough.webm")
+        Path(video.path()).rename(OUT / "walkthrough.webm")
 
 
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT / "build"))) as httpd:
