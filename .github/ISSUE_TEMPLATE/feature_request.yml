@@ -1,0 +1,55 @@
+name: Feature request / Предложить улучшение
+description: Describe a task you want to complete in Studio. / Какую задачу вы хотите решить в Студии?
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing requests](https://github.com/bogdanspn1/nubo-studio/issues) and add your use case to a matching thread. Use invented examples. Keep your recordings, projects and lyrics private.
+
+        [Поищите похожие предложения](https://github.com/bogdanspn1/nubo-studio/issues). Если тема уже есть, опишите свой сценарий в ней. Используйте вымышленные примеры. Не публикуйте записи, проекты и тексты песен.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Studio? / Какой раздел Студии?
+      multiple: true
+      options:
+        - Editing and timing / Редактор и разметка
+        - Playback and full screen / Воспроизведение и полный экран
+        - Audio tools / Работа со звуком
+        - Project format and export / Формат проекта и экспорт
+        - Browser demo / Демо в браузере
+        - Desktop launchers and installers / Запуск и установка на ПК
+        - Python or JavaScript SDK / SDK для Python или JavaScript
+        - Accessibility and languages / Доступность и перевод
+        - Documentation or other / Документация или другое
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do? / Что вы хотите сделать?
+      description: |
+        Which step is difficult today? Include the platform or edition if it matters.
+        На каком шаге возникает трудность? Если важно, укажите платформу и версию программы.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like? / Как проверить результат?
+      description: |
+        Give one concrete action and the result you want. A small example helps us test it.
+        Опишите одно действие и желаемый результат. Небольшой пример поможет проверить изменение.
+      placeholder: |
+        If I move a line by 100 ms, the gaps between its syllables should stay the same.
+        При сдвиге строки на 100 мс паузы между её слогами должны сохраниться.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Current workaround and constraints / Как решаете сейчас и что важно сохранить
+      description: |
+        What have you tried? Mention offline use, keyboard access, older projects or other constraints if relevant.
+        Что уже пробовали? Расскажите, если вам важны работа без интернета, управление с клавиатуры или совместимость со старыми проектами.

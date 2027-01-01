@@ -1,0 +1,62 @@
+name: Bug report / Сообщить об ошибке
+description: Something failed in Studio, the demo or an SDK. / Что-то не работает в Студии, демо или SDK.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **English or Russian is fine.** Try the built-in silent example first. This issue is public. NBO and KFN files contain audio. Leave out projects, recordings, lyrics, private paths, tokens and full logs.
+
+        **Пишите по-русски или по-английски.** Для начала попробуйте встроенный пример без звука. Обращение публичное. В NBO и KFN есть звук. Не прикладывайте проекты, записи, тексты песен, личные пути, токены и полные журналы.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Where did it happen? / Где возникла ошибка?
+      options:
+        - Browser demo / Демо в браузере
+        - Local Python server / Локальный сервер на Python
+        - Windows installer or app / Установщик или приложение Windows
+        - macOS installer or app / Установщик или приложение macOS
+        - Python SDK
+        - JavaScript SDK
+        - Other or unsure / Другое или не знаю
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment / Версия и окружение
+      description: |
+        Studio version or commit, OS, browser, interface language and runtime if applicable. For the demo, the date you tried it is enough for the version.
+        Укажите версию или коммит, ОС, браузер, язык интерфейса и при необходимости версию Python или Node. Для демо вместо версии подойдёт дата проверки.
+      placeholder: "1.0.0 · macOS 15 · Apple silicon · Safari 18 · RU"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Как повторить
+      description: |
+        Start from a fresh launch. For SDK issues, include a minimal example using invented data.
+        Начните с запуска программы. Для SDK приложите короткий пример кода на вымышленных данных.
+      placeholder: |
+        1. Open the silent example. / Открыть пример без звука.
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / Ожидание и результат
+      description: |
+        What should happen? What did you see instead? Quote only the relevant error after removing private details.
+        Что должно было произойти и что получилось? Скопируйте только нужную часть ошибки и удалите личные данные.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Impact and clues / Последствия и детали
+      description: |
+        Does it block saving or change a saved project? For timing, give cue boundaries in ms and the seek position. For audio, give the file type, codec and duration. Include the last working version if known.
+        Мешает ли ошибка сохранить работу или меняет сохранённый проект? Для подсветки укажите границы слога в мс и позицию перемотки. Для звука укажите формат, кодек и длительность. В какой версии всё работало?
