@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/build_demo.py
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/demo
   publish:
